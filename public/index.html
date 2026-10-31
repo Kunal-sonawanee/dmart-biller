@@ -136,17 +136,21 @@
 
     <div class="h-[100dvh] max-w-md mx-auto flex flex-col">
 
-        <!-- Header: name + automatic bill no. and date -->
-        <header class="shrink-0 bg-white border-b border-stone-200 px-4 py-3 flex items-center justify-between">
+        <!-- Header: name + bill no. (typed by the biller) and date -->
+        <header class="shrink-0 bg-white border-b border-stone-200 px-4 py-3 flex items-center justify-between gap-3">
             <div>
                 <h1 class="text-lg font-extrabold leading-tight">Pradip Patil</h1>
                 <p class="text-xs text-slate-500">D-Mart Bills</p>
             </div>
             <div class="text-right">
-                <div id="invNoBadge" class="text-lg font-extrabold leading-tight select-none">Bill No. <span id="invNoLabel"></span></div>
-                <div id="invDateLabel" class="text-xs text-slate-500"></div>
+                <label for="invNo" class="flex items-center justify-end gap-2 text-sm font-semibold text-slate-600">
+                    Bill No.
+                    <input type="number" id="invNo" min="1" step="1" inputmode="numeric" enterkeyhint="done" placeholder="No."
+                        oninput="clearInvalid(this); syncInvoice()"
+                        class="field w-24 h-10 px-2 text-lg font-extrabold text-right text-slate-900 bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-400 focus:bg-white outline-none transition-colors" />
+                </label>
+                <div id="invDateLabel" class="text-xs text-slate-500 mt-1"></div>
             </div>
-            <input type="hidden" id="invNo" />
             <input type="hidden" id="invDate" />
         </header>
 
@@ -593,14 +597,13 @@
         }
 
         // -------------------------------------------------------------
-        // AUTOMATIC BILL NO. & DATE
+        // BILL NO. (typed by the biller, pre-filled with a suggestion) & DATE
         // -------------------------------------------------------------
         function setInvNo(n) {
             document.getElementById('invNo').value = n;
-            document.getElementById('invNoLabel').textContent = n;
         }
 
-        // Next bill no.: the saved counter (never below FIRST_BILL_NO). If the counter
+        // Suggested bill no. (the biller can type any number over it): the saved counter (never below FIRST_BILL_NO). If the counter
         // is missing, carry on after the highest bill recorded on this device.
         function nextBillNo() {
             const saved = parseInt(localStorage.getItem(STORAGE_KEY_INV), 10) || 0;
@@ -719,6 +722,8 @@
         // Marks every missing field and returns how many were missing.
         function markMissingFields() {
             const missing = [];
+            const invInput = document.getElementById('invNo');
+            if (!/^\d+$/.test(invInput.value.trim()) || parseInt(invInput.value, 10) < 1) missing.push(invInput);
             if (!selectedStore) missing.push(document.getElementById('storeGroup'));
             ['ankhiQty', 'porQty'].forEach(id => {
                 const input = document.getElementById(id);
@@ -743,6 +748,14 @@
             }
 
             const invNo = parseInt(document.getElementById('invNo').value, 10);
+
+            // A typed number may already be used — never overwrite an old bill silently
+            if (getStoredBills().some(b => Number(b.invNo) === invNo) &&
+                !confirm(`Bill No. ${invNo} is already saved on this phone.\n\nReplace the old Bill No. ${invNo}?`)) {
+                document.getElementById('invNo').focus();
+                return;
+            }
+
             recordBillSilently();
 
             isDownloading = true;
@@ -989,28 +1002,9 @@
             if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
         });
 
-        // Owner-only: press and hold the bill number for ~1 second to correct it
-        (function setupBillNoOverride() {
-            const badge = document.getElementById('invNoBadge');
-            let timer = null;
-            const cancel = () => { clearTimeout(timer); timer = null; };
-            badge.addEventListener('pointerdown', () => {
-                timer = setTimeout(() => {
-                    timer = null;
-                    const current = document.getElementById('invNo').value;
-                    const entered = prompt('Change bill number to:', current);
-                    if (entered === null) return;
-                    const n = parseInt(entered, 10);
-                    if (!n || n < 1) { showToast('Bill number not changed.', false); return; }
-                    localStorage.setItem(STORAGE_KEY_INV, String(n));
-                    setInvNo(n);
-                    syncInvoice();
-                    showToast(`Bill number set to ${n}`, true);
-                }, 900);
-            });
-            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => badge.addEventListener(ev, cancel));
-            badge.addEventListener('contextmenu', e => e.preventDefault());
-        })();
+        document.getElementById('invNo').addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+        });
 
         // Keep the date current if the app is reopened on a later day
         document.addEventListener('visibilitychange', () => {
