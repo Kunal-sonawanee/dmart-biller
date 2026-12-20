@@ -209,7 +209,7 @@
 
             <!-- Optional: leave the work names off the printed bill -->
             <section class="bg-white rounded-2xl border border-stone-200 p-3.5">
-                <h2 class="text-sm font-semibold text-slate-600 mb-2.5">"Ankhi Dc / Por Dc unloading" on bill</h2>
+                <h2 class="text-sm font-semibold text-slate-600 mb-2.5">Sr. No, description &amp; rate on bill</h2>
                 <div class="grid grid-cols-2 gap-2">
                     <button type="button" id="btnNamesShow" onclick="setShowWorkNames(true)"
                         class="choice active h-12 rounded-xl text-base font-bold transition">Show</button>
@@ -368,11 +368,11 @@
 
                         <!-- Item Row 2: Ankhi Dc unloading -->
                         <tr class="bg-row-blue" style="height: 40px;">
-                            <td class="font-bold">2</td>
+                            <td id="pdfAnkhiSr" class="font-bold">2</td>
                             <td id="pdfAnkhiDesc" class="align-top font-medium">Ankhi Dc unloading</td>
                             <td></td>
                             <td id="pdfAnkhiQty" class="hand-val text-center"></td>
-                            <td class="align-top font-medium">95</td>
+                            <td id="pdfAnkhiRate" class="align-top font-medium">95</td>
                             <td id="pdfAnkhiTotal" class="hand-val text-right"></td>
                         </tr>
 
@@ -388,11 +388,11 @@
 
                         <!-- Item Row 3: Por Dc unloading -->
                         <tr class="bg-row-blue" style="height: 40px;">
-                            <td class="font-bold">3</td>
+                            <td id="pdfPorSr" class="font-bold">3</td>
                             <td id="pdfPorDesc" class="align-top font-medium">Por Dc unloading</td>
                             <td></td>
                             <td id="pdfPorQty" class="hand-val text-center"></td>
-                            <td class="align-top font-medium">1.75</td>
+                            <td id="pdfPorRate" class="align-top font-medium">1.75</td>
                             <td id="pdfPorTotal" class="hand-val text-right"></td>
                         </tr>
 
@@ -672,7 +672,7 @@
         }
 
         // -------------------------------------------------------------
-        // WORK NAMES ON BILL (shown by default; "Hide" applies to this bill only)
+        // SR. NO, DESCRIPTION & RATE ON BILL (shown by default; "Hide" applies to this bill only)
         // -------------------------------------------------------------
         let showWorkNames = true;
 
@@ -728,6 +728,10 @@
 
             document.getElementById('pdfAnkhiDesc').textContent = showWorkNames ? 'Ankhi Dc unloading' : '';
             document.getElementById('pdfPorDesc').textContent = showWorkNames ? 'Por Dc unloading' : '';
+            document.getElementById('pdfAnkhiSr').textContent = showWorkNames ? '2' : '';
+            document.getElementById('pdfPorSr').textContent = showWorkNames ? '3' : '';
+            document.getElementById('pdfAnkhiRate').textContent = showWorkNames ? String(ANKHI_RATE) : '';
+            document.getElementById('pdfPorRate').textContent = showWorkNames ? String(POR_RATE) : '';
 
             document.getElementById('pdfAnkhiQty').innerHTML = ankhiRaw !== '' ? `${ankhiRaw}<br><span class="text-xs font-normal">Ton</span>` : '';
             document.getElementById('pdfAnkhiTotal').textContent = ankhiRaw !== '' ? Number(ankhiTotal.toFixed(3)) : '';

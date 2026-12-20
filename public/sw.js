@@ -1,6 +1,6 @@
 // Offline support: the app keeps working without internet once it has been opened.
 // Bump CACHE_VERSION whenever styles.css or vendor files change.
-const CACHE_VERSION = 'dmart-bills-v4';
+const CACHE_VERSION = 'dmart-bills-v5';
 const APP_SHELL = [
     './',
     './styles.css',
