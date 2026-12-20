@@ -207,6 +207,17 @@
                 </div>
             </section>
 
+            <!-- Optional: leave the work names off the printed bill -->
+            <section class="bg-white rounded-2xl border border-stone-200 p-3.5">
+                <h2 class="text-sm font-semibold text-slate-600 mb-2.5">"Ankhi Dc / Por Dc unloading" on bill</h2>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btnNamesShow" onclick="setShowWorkNames(true)"
+                        class="choice active h-12 rounded-xl text-base font-bold transition">Show</button>
+                    <button type="button" id="btnNamesHide" onclick="setShowWorkNames(false)"
+                        class="choice h-12 rounded-xl text-base font-bold transition">Hide</button>
+                </div>
+            </section>
+
         </main>
 
         <!-- Bottom bar: total + the only two actions -->
@@ -358,7 +369,7 @@
                         <!-- Item Row 2: Ankhi Dc unloading -->
                         <tr class="bg-row-blue" style="height: 40px;">
                             <td class="font-bold">2</td>
-                            <td class="align-top font-medium">Ankhi Dc unloading</td>
+                            <td id="pdfAnkhiDesc" class="align-top font-medium">Ankhi Dc unloading</td>
                             <td></td>
                             <td id="pdfAnkhiQty" class="hand-val text-center"></td>
                             <td class="align-top font-medium">95</td>
@@ -378,7 +389,7 @@
                         <!-- Item Row 3: Por Dc unloading -->
                         <tr class="bg-row-blue" style="height: 40px;">
                             <td class="font-bold">3</td>
-                            <td class="align-top font-medium">Por Dc unloading</td>
+                            <td id="pdfPorDesc" class="align-top font-medium">Por Dc unloading</td>
                             <td></td>
                             <td id="pdfPorQty" class="hand-val text-center"></td>
                             <td class="align-top font-medium">1.75</td>
@@ -522,6 +533,7 @@
                     porRate: POR_RATE,
                     porTotal: porTotal,
                     grandTotal: Math.round(ankhiTotal + porTotal),
+                    workNamesOnBill: showWorkNames,
                     recordedAt: recordedAt
                 };
 
@@ -659,6 +671,18 @@
             syncInvoice();
         }
 
+        // -------------------------------------------------------------
+        // WORK NAMES ON BILL (shown by default; "Hide" applies to this bill only)
+        // -------------------------------------------------------------
+        let showWorkNames = true;
+
+        function setShowWorkNames(show) {
+            showWorkNames = show;
+            document.getElementById('btnNamesShow').classList.toggle('active', show);
+            document.getElementById('btnNamesHide').classList.toggle('active', !show);
+            syncInvoice();
+        }
+
         function setPeriodHalf(half) {
             periodHalf = half;
             renderPeriod();
@@ -701,6 +725,9 @@
             document.getElementById('pdfInvDate').textContent = formatToIndianDate(invDateRaw);
             document.getElementById('pdfStoreName').textContent = storeName;
             document.getElementById('pdfPeriod').textContent = period;
+
+            document.getElementById('pdfAnkhiDesc').textContent = showWorkNames ? 'Ankhi Dc unloading' : '';
+            document.getElementById('pdfPorDesc').textContent = showWorkNames ? 'Por Dc unloading' : '';
 
             document.getElementById('pdfAnkhiQty').innerHTML = ankhiRaw !== '' ? `${ankhiRaw}<br><span class="text-xs font-normal">Ton</span>` : '';
             document.getElementById('pdfAnkhiTotal').textContent = ankhiRaw !== '' ? Number(ankhiTotal.toFixed(3)) : '';
@@ -782,6 +809,7 @@
                 document.getElementById('porQty').value = '';
                 selectedStore = null;
                 renderStoreChoices();
+                setShowWorkNames(true);
                 syncInvoice();
                 document.querySelector('main').scrollTo({ top: 0, behavior: 'smooth' });
 
