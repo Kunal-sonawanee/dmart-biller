@@ -7,6 +7,7 @@ Automated billing invoice generator, Excel data backup, and analytics system tai
 ## 🚀 Key Features
 
 - **Single-screen mobile bill form** built for non-technical use: D-Mart store (tap to choose), billing half (1–15 / 16–end, current month selected automatically, with month arrows), Ankhi tons and Por boxes.
+- **D-Mart | Other switch**: opens on D-Mart. *Other* bills take a customer name, optional vendor code and up to 3 work lines (description, quantity, unit, rate) on the same bill layout and the same bill-number series. Customers are saved as buttons after their first bill.
 - **Automatic Bill No. and date**: bill numbers continue from **50** and go up by one after each download; the date is always today.
 - **All fields required**: nothing is marked as required, but tapping Download with a field empty highlights it in red.
 - **Only two actions**: **Preview** (fit-to-screen view of the exact bill) and **Download** (PDF).
@@ -16,7 +17,7 @@ Automated billing invoice generator, Excel data backup, and analytics system tai
 - Owner shortcut: **press and hold "Bill No."** (about 1 second) to correct the bill number.
 - **Installable app with offline support**: add it to the phone's home screen; it keeps working without internet once opened.
 - **Background record keeping** (not shown to the user): every downloaded bill is saved silently in the browser's local storage.
-  - Owner shortcut: press **Ctrl + Shift + E** on the bill screen to download `DMart_Billing_Backup.xlsx` (invoice log + analytics sheet with formulas).
+  - Owner shortcut: press **Ctrl + Shift + E** on the bill screen to download `DMart_Billing_Backup.xlsx` (D-Mart invoice log + analytics sheet with formulas, plus an `Other_Bills` sheet).
 - **Python CLI (`backup_manager.py`)** for summaries and adding bills to the Excel workbook from the terminal.
 
 ---
@@ -53,7 +54,7 @@ python -m http.server 3000 --directory public
 ```
 Open [http://localhost:3000](http://localhost:3000) to create bills.
 
-After changing classes in `index.html`, rebuild the CSS and bump `CACHE_VERSION` in `public/sw.js`:
+After changing classes in `index.html`, rebuild the CSS and bump `CACHE_VERSION` in `public/sw.js` and the `?v=` on `styles.css` (in both `index.html` and `sw.js`):
 ```bash
 npm install
 npm run build:css

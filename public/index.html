@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Pradip Patil - D-Mart Bills</title>
+    <title>Pradip Patil - Bills</title>
     <meta name="theme-color" content="#f59e0b" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -14,7 +14,7 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <!-- Compiled Tailwind CSS (rebuild with: npm run build:css) -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=6">
     <!-- html2pdf for Printable Invoices (vendored html2pdf.js 0.10.1) -->
     <script src="vendor/html2pdf.bundle.min.js"></script>
     <style>
@@ -140,7 +140,7 @@
         <header class="shrink-0 bg-white border-b border-stone-200 px-4 py-3 flex items-center justify-between gap-3">
             <div>
                 <h1 class="text-lg font-extrabold leading-tight">Pradip Patil</h1>
-                <p class="text-xs text-slate-500">D-Mart Bills</p>
+                <p class="text-xs text-slate-500">Bills</p>
             </div>
             <div class="text-right">
                 <label for="invNo" class="flex items-center justify-end gap-2 text-sm font-semibold text-slate-600">
@@ -156,10 +156,37 @@
 
         <main class="flex-1 overflow-y-auto px-4 py-3 space-y-3">
 
+            <!-- Who the bill is for: D-Mart (default) or any other customer -->
+            <div class="grid grid-cols-2 gap-2" role="group" aria-label="Bill type">
+                <button type="button" id="btnModeDmart" onclick="setBillMode('DMART')"
+                    class="choice active h-12 rounded-xl text-base font-bold transition">D-Mart</button>
+                <button type="button" id="btnModeOther" onclick="setBillMode('OTHER')"
+                    class="choice h-12 rounded-xl text-base font-bold transition">Other</button>
+            </div>
+
             <!-- Store -->
             <section id="storeGroup" class="field-group bg-white rounded-2xl border border-stone-200 p-3.5 transition-colors">
                 <h2 class="text-sm font-semibold text-slate-600 mb-2.5">D-Mart</h2>
                 <div id="storeChoices" class="grid grid-cols-6 gap-2"></div>
+            </section>
+
+            <!-- Other customer -->
+            <section id="customerGroup" class="hidden bg-white rounded-2xl border border-stone-200 p-3.5 space-y-3">
+                <div id="savedCustomers" class="hidden flex-wrap gap-2"></div>
+                <div>
+                    <label for="custName" class="block text-sm font-semibold text-slate-600 mb-1.5">Customer name</label>
+                    <input type="text" id="custName" maxlength="80" autocomplete="off" autocapitalize="words" enterkeyhint="next"
+                        oninput="clearInvalid(this); renderSavedCustomers(); syncInvoice()"
+                        class="field w-full h-12 px-3 text-base font-semibold bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-400 focus:bg-white outline-none transition-colors" />
+                </div>
+                <div>
+                    <label for="custCode" class="block text-sm font-semibold text-slate-600 mb-1.5">Vendor code <span class="font-normal text-slate-400">· if any</span></label>
+                    <input type="text" id="custCode" maxlength="15" autocomplete="off" enterkeyhint="done"
+                        oninput="syncInvoice()"
+                        class="field w-full h-12 px-3 text-base font-semibold bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-400 focus:bg-white outline-none transition-colors" />
+                </div>
+                <button type="button" id="btnForgetCustomer" onclick="forgetCustomer()"
+                    class="hidden text-sm font-semibold text-red-600 py-1">Remove from saved customers</button>
             </section>
 
             <!-- Billing period -->
@@ -184,7 +211,7 @@
             </section>
 
             <!-- Work done -->
-            <section class="grid grid-cols-2 gap-3">
+            <section id="dmartWork" class="grid grid-cols-2 gap-3">
                 <div class="bg-white rounded-2xl border border-stone-200 p-3.5">
                     <label for="ankhiQty" class="block text-sm font-semibold text-slate-600 mb-2.5">Ankhi DC <span class="font-normal text-slate-400">· Tons</span></label>
                     <input type="number" id="ankhiQty" step="0.001" inputmode="decimal" enterkeyhint="next" placeholder="0"
@@ -207,16 +234,37 @@
                 </div>
             </section>
 
-            <!-- Optional: leave the work names off the printed bill -->
-            <section class="bg-white rounded-2xl border border-stone-200 p-3.5">
-                <h2 class="text-sm font-semibold text-slate-600 mb-2.5">Sr. No, description &amp; rate on bill</h2>
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" id="btnNamesShow" onclick="setShowWorkNames(true)"
-                        class="choice active h-12 rounded-xl text-base font-bold transition">Show</button>
-                    <button type="button" id="btnNamesHide" onclick="setShowWorkNames(false)"
-                        class="choice h-12 rounded-xl text-base font-bold transition">Hide</button>
-                </div>
+            <!-- Work done for other customers (up to MAX_OTHER_LINES) -->
+            <section id="otherWork" class="hidden space-y-3">
+                <div id="otherLines" class="space-y-3"></div>
+                <button type="button" id="btnAddLine" onclick="addOtherLine()"
+                    class="w-full h-12 rounded-xl border-2 border-dashed border-stone-300 text-slate-600 text-base font-bold active:bg-stone-200">+ Add work</button>
             </section>
+
+            <template id="otherLineTemplate">
+                <div class="bg-white rounded-2xl border border-stone-200 p-3.5">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-sm font-semibold text-slate-600">Description</span>
+                        <button type="button" data-remove class="text-sm font-semibold text-red-600 px-2 py-1 -my-1">Remove</button>
+                    </div>
+                    <input type="text" data-field="desc" aria-label="Description" maxlength="80" autocomplete="off" autocapitalize="sentences" enterkeyhint="next"
+                        class="field w-full h-12 px-3 text-base font-semibold bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-400 focus:bg-white outline-none transition-colors" />
+                    <div class="grid grid-cols-3 gap-2 mt-3">
+                        <label class="text-sm font-semibold text-slate-600">Quantity
+                            <input type="number" data-field="qty" min="0" step="any" inputmode="decimal" enterkeyhint="next" placeholder="0"
+                                class="field w-full h-12 px-3 text-base font-semibold bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-400 focus:bg-white outline-none transition-colors mt-1.5" />
+                        </label>
+                        <label class="text-sm font-semibold text-slate-600">Unit
+                            <select data-field="unit" class="field w-full h-12 px-3 text-base font-semibold bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-400 focus:bg-white outline-none transition-colors mt-1.5"></select>
+                        </label>
+                        <label class="text-sm font-semibold text-slate-600">Rate ₹
+                            <input type="number" data-field="rate" min="0" step="any" inputmode="decimal" enterkeyhint="done" placeholder="0"
+                                class="field w-full h-12 px-3 text-base font-semibold bg-stone-50 border border-stone-300 rounded-xl focus:ring-2 focus:ring-amber-400 focus:bg-white outline-none transition-colors mt-1.5" />
+                        </label>
+                    </div>
+                    <div class="text-right text-sm font-semibold text-slate-700 mt-2" data-amount>₹0</div>
+                </div>
+            </template>
 
         </main>
 
@@ -299,7 +347,7 @@
                         <!-- Row 3: Address -->
                         <tr>
                             <td rowspan="6" class=" text-left align-middle font-bold"
-                                style="font-family: Arial, sans-serif;">417744</td>
+                                id="pdfVendorCode" style="font-family: Arial, sans-serif; overflow-wrap: anywhere;">417744</td>
                             <td colspan="5" class="font-bold text-center"
                                 style="font-family: Arial, sans-serif; font-size: 12.5px;">
                                 55-1 SHIVSHAKTI NAGAR, BEHIND MAKARPURA DEPOT
@@ -366,14 +414,14 @@
                             <td></td>
                         </tr>
 
-                        <!-- Item Row 2: Ankhi Dc unloading -->
+                        <!-- Work line 1 (Ankhi Dc on D-Mart bills) -->
                         <tr class="bg-row-blue" style="height: 40px;">
-                            <td id="pdfAnkhiSr" class="font-bold">2</td>
-                            <td id="pdfAnkhiDesc" class="align-top font-medium">Ankhi Dc unloading</td>
+                            <td id="pdfLine1Sr" class="font-bold"></td>
+                            <td id="pdfLine1Desc" class="align-top font-medium"></td>
                             <td></td>
-                            <td id="pdfAnkhiQty" class="hand-val text-center"></td>
-                            <td id="pdfAnkhiRate" class="align-top font-medium">95</td>
-                            <td id="pdfAnkhiTotal" class="hand-val text-right"></td>
+                            <td id="pdfLine1Qty" class="hand-val text-center"></td>
+                            <td id="pdfLine1Rate" class="align-top font-medium"></td>
+                            <td id="pdfLine1Total" class="hand-val text-right"></td>
                         </tr>
 
                         <!-- Spacer Blue Row -->
@@ -386,22 +434,28 @@
                             <td></td>
                         </tr>
 
-                        <!-- Item Row 3: Por Dc unloading -->
+                        <!-- Work line 2 (Por Dc on D-Mart bills) -->
                         <tr class="bg-row-blue" style="height: 40px;">
-                            <td id="pdfPorSr" class="font-bold">3</td>
-                            <td id="pdfPorDesc" class="align-top font-medium">Por Dc unloading</td>
+                            <td id="pdfLine2Sr" class="font-bold"></td>
+                            <td id="pdfLine2Desc" class="align-top font-medium"></td>
                             <td></td>
-                            <td id="pdfPorQty" class="hand-val text-center"></td>
-                            <td id="pdfPorRate" class="align-top font-medium">1.75</td>
-                            <td id="pdfPorTotal" class="hand-val text-right"></td>
+                            <td id="pdfLine2Qty" class="hand-val text-center"></td>
+                            <td id="pdfLine2Rate" class="align-top font-medium"></td>
+                            <td id="pdfLine2Total" class="hand-val text-right"></td>
                         </tr>
 
                         <!-- 8 Blank Filler Blue Rows matching original sheet height -->
                         <tr class="bg-row-blue" style="height: 24px;">
                             <td></td><td></td><td></td><td></td><td></td><td></td>
                         </tr>
-                        <tr class="bg-row-blue" style="height: 24px;">
-                            <td></td><td></td><td></td><td></td><td></td><td></td>
+                        <!-- Work line 3 (other customers only; a plain filler row otherwise) -->
+                        <tr id="pdfLine3Row" class="bg-row-blue" style="height: 24px;">
+                            <td id="pdfLine3Sr" class="font-bold"></td>
+                            <td id="pdfLine3Desc" class="align-top font-medium"></td>
+                            <td></td>
+                            <td id="pdfLine3Qty" class="hand-val text-center"></td>
+                            <td id="pdfLine3Rate" class="align-top font-medium"></td>
+                            <td id="pdfLine3Total" class="hand-val text-right"></td>
                         </tr>
                         <tr class="bg-row-blue" style="height: 24px;">
                             <td></td><td></td><td></td><td></td><td></td><td></td>
@@ -418,7 +472,7 @@
                         <tr class="bg-row-blue" style="height: 24px;">
                             <td></td><td></td><td></td><td></td><td></td><td></td>
                         </tr>
-                        <tr class="bg-row-blue" style="height: 24px;">
+                        <tr id="pdfLastFiller" class="bg-row-blue" style="height: 24px;">
                             <td></td><td></td><td></td><td></td><td></td><td></td>
                         </tr>
 
@@ -473,6 +527,10 @@
         const POR_RATE = 1.75;
         const STORAGE_KEY_INV = 'pradip_patil_last_inv_no';
         const STORAGE_KEY_BILLS = 'pradip_patil_dmart_bills_v1';
+        const STORAGE_KEY_CUSTOMERS = 'pradip_patil_other_customers_v1';
+        const DMART_VENDOR_CODE = '417744';
+        const OTHER_UNITS = ['Ton', 'Box', 'Bag', 'Labour', 'Day', 'Trip', 'Job'];
+        const MAX_OTHER_LINES = 3;
         const FIRST_BILL_NO = 50;   // bill numbering continues from here
 
         // D-Mart stores under contract. `full` is what prints on the bill.
@@ -493,6 +551,9 @@
         let periodMonth = 0;                 // 1-12
         let periodHalf = 'FIRST';            // 'FIRST' | 'SECOND'
         let isDownloading = false;
+        let billMode = 'DMART';              // 'DMART' | 'OTHER'
+        const emptyLine = () => ({ desc: '', qty: '', unit: '', rate: '' });
+        let otherLines = [emptyLine()];
 
         // -------------------------------------------------------------
         // BACKGROUND RECORD KEEPING (never shown to the user)
@@ -520,7 +581,20 @@
                 const pad = n => String(n).padStart(2, '0');
                 const recordedAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 
-                const record = {
+                const record = billMode === 'OTHER' ? {
+                    invNo: invNo,
+                    billType: 'OTHER',
+                    date: formatToIndianDate(invDateRaw),
+                    monthYear: getMonthYearString(invDateRaw),
+                    customer: custName(),
+                    vendorCode: document.getElementById('custCode').value.trim(),
+                    period: document.getElementById('billingPeriod').value,
+                    lines: otherLines.map(l => ({
+                        desc: l.desc.trim(), qty: Number(l.qty), unit: l.unit, rate: Number(l.rate), total: lineTotal(l)
+                    })),
+                    grandTotal: Math.round(otherLines.reduce((t, l) => t + lineTotal(l), 0)),
+                    recordedAt: recordedAt
+                } : {
                     invNo: invNo,
                     date: formatToIndianDate(invDateRaw),
                     monthYear: getMonthYearString(invDateRaw),
@@ -533,7 +607,6 @@
                     porRate: POR_RATE,
                     porTotal: porTotal,
                     grandTotal: Math.round(ankhiTotal + porTotal),
-                    workNamesOnBill: showWorkNames,
                     recordedAt: recordedAt
                 };
 
@@ -654,6 +727,122 @@
         }
 
         // -------------------------------------------------------------
+        // D-MART / OTHER SWITCH
+        // -------------------------------------------------------------
+        function setBillMode(mode) {
+            billMode = mode;
+            const other = mode === 'OTHER';
+            document.getElementById('btnModeDmart').classList.toggle('active', !other);
+            document.getElementById('btnModeOther').classList.toggle('active', other);
+            ['storeGroup', 'dmartWork'].forEach(id => document.getElementById(id).classList.toggle('hidden', other));
+            ['customerGroup', 'otherWork'].forEach(id => document.getElementById(id).classList.toggle('hidden', !other));
+            syncInvoice();
+        }
+
+        // -------------------------------------------------------------
+        // OTHER CUSTOMERS (saved on this phone after their first bill)
+        // -------------------------------------------------------------
+        function custName() {
+            return document.getElementById('custName').value.trim();
+        }
+
+        const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+        function getSavedCustomers() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOMERS) || '[]');
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function storeCustomers(list) {
+            try {
+                localStorage.setItem(STORAGE_KEY_CUSTOMERS, JSON.stringify(list));
+            } catch (e) {
+                console.error('Could not save customers:', e);
+            }
+        }
+
+        // Latest customer first; a changed vendor code replaces the old one
+        function rememberCustomer() {
+            const name = custName();
+            const code = document.getElementById('custCode').value.trim();
+            storeCustomers([{ name, code }, ...getSavedCustomers().filter(c => !sameName(c.name, name))]);
+        }
+
+        function forgetCustomer() {
+            const name = custName();
+            if (!confirm(`Remove ${name} from saved customers?\n\nOld bills are not deleted.`)) return;
+            storeCustomers(getSavedCustomers().filter(c => !sameName(c.name, name)));
+            fillCustomer('', '');
+        }
+
+        function fillCustomer(name, code) {
+            document.getElementById('custName').value = name;
+            document.getElementById('custCode').value = code;
+            clearInvalid(document.getElementById('custName'));
+            renderSavedCustomers();
+            syncInvoice();
+        }
+
+        function renderSavedCustomers() {
+            const saved = getSavedCustomers();
+            const box = document.getElementById('savedCustomers');
+            box.classList.toggle('hidden', !saved.length);
+            box.classList.toggle('flex', !!saved.length);
+            box.replaceChildren(...saved.map(c => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = `choice ${sameName(c.name, custName()) ? 'active' : ''} max-w-full min-h-[2.75rem] px-4 py-2 rounded-xl text-[15px] font-bold text-left break-words transition`;
+                b.textContent = c.name;
+                b.onclick = () => fillCustomer(c.name, c.code || '');
+                return b;
+            }));
+            document.getElementById('btnForgetCustomer').classList.toggle('hidden', !saved.some(c => sameName(c.name, custName())));
+        }
+
+        // -------------------------------------------------------------
+        // WORK LINES FOR OTHER CUSTOMERS
+        // -------------------------------------------------------------
+        function lineTotal(l) {
+            return Math.round((parseFloat(l.qty) || 0) * (parseFloat(l.rate) || 0) * 100) / 100;
+        }
+
+        function renderOtherLines() {
+            const tpl = document.getElementById('otherLineTemplate');
+            document.getElementById('otherLines').replaceChildren(...otherLines.map((line, i) => {
+                const card = tpl.content.firstElementChild.cloneNode(true);
+                card.querySelector('[data-field=unit]').replaceChildren(
+                    new Option('Select', ''), ...OTHER_UNITS.map(u => new Option(u, u)));
+                card.querySelectorAll('[data-field]').forEach(input => {
+                    input.value = line[input.dataset.field];
+                    input.addEventListener('input', () => {
+                        line[input.dataset.field] = input.value;
+                        clearInvalid(input);
+                        syncInvoice();
+                    });
+                    input.addEventListener('keydown', e => {
+                        if (e.key === 'Enter' && input.tagName === 'INPUT') { e.preventDefault(); input.blur(); }
+                    });
+                });
+                const remove = card.querySelector('[data-remove]');
+                remove.classList.toggle('hidden', otherLines.length === 1);
+                remove.onclick = () => { otherLines.splice(i, 1); renderOtherLines(); };
+                return card;
+            }));
+            document.getElementById('btnAddLine').classList.toggle('hidden', otherLines.length >= MAX_OTHER_LINES);
+            syncInvoice();
+        }
+
+        function addOtherLine() {
+            if (otherLines.length >= MAX_OTHER_LINES) return;
+            otherLines.push(emptyLine());
+            renderOtherLines();
+        }
+
+        // -------------------------------------------------------------
         // BILLING PERIOD
         // -------------------------------------------------------------
         function renderPeriod() {
@@ -668,18 +857,6 @@
             document.getElementById('billingPeriod').value = periodHalf === 'FIRST'
                 ? `1/${m}/${y} to 15/${m}/${y}`
                 : `16/${m}/${y} to ${lastDay}/${m}/${y}`;
-            syncInvoice();
-        }
-
-        // -------------------------------------------------------------
-        // SR. NO, DESCRIPTION & RATE ON BILL (shown by default; "Hide" applies to this bill only)
-        // -------------------------------------------------------------
-        let showWorkNames = true;
-
-        function setShowWorkNames(show) {
-            showWorkNames = show;
-            document.getElementById('btnNamesShow').classList.toggle('active', show);
-            document.getElementById('btnNamesHide').classList.toggle('active', !show);
             syncInvoice();
         }
 
@@ -701,7 +878,8 @@
         function syncInvoice() {
             const invNo = document.getElementById('invNo').value.trim();
             const invDateRaw = document.getElementById('invDate').value;
-            const storeName = selectedStore ? selectedStore.full : '';
+            const other = billMode === 'OTHER';
+            const storeName = other ? custName() : (selectedStore ? selectedStore.full : '');
             const period = document.getElementById('billingPeriod').value.trim();
 
             const ankhiRaw = document.getElementById('ankhiQty').value;
@@ -712,12 +890,29 @@
 
             const ankhiTotal = Math.round((ankhiQty * ANKHI_RATE) * 1000) / 1000;
             const porTotal = Math.round((porQty * POR_RATE) * 100) / 100;
-            const grandTotal = Math.round(ankhiTotal + porTotal);
+
+            // Work lines as printed: { desc, qty, unit, rate, total }; blank strings print nothing
+            const lines = other
+                ? otherLines.map(l => ({
+                    desc: l.desc.trim(), qty: l.qty, unit: l.unit,
+                    rate: l.rate !== '' ? String(Number(l.rate)) : '',
+                    total: l.qty !== '' && l.rate !== '' ? lineTotal(l) : ''
+                }))
+                : [
+                    { desc: 'Ankhi Dc unloading', qty: ankhiRaw, unit: 'Ton', rate: String(ANKHI_RATE), total: ankhiRaw !== '' ? Number(ankhiTotal.toFixed(3)) : '' },
+                    { desc: 'Por Dc unloading', qty: porRaw, unit: 'Box', rate: String(POR_RATE), total: porRaw !== '' ? Number(porTotal.toFixed(2)) : '' }
+                ];
+            const grandTotal = Math.round(other
+                ? otherLines.reduce((t, l) => t + lineTotal(l), 0)
+                : ankhiTotal + porTotal);
             const words = numberToIndianWords(grandTotal);
 
             // On-screen amounts
             document.getElementById('ankhiAmtDisplay').textContent = rupees(ankhiTotal);
             document.getElementById('porAmtDisplay').textContent = rupees(porTotal);
+            document.querySelectorAll('#otherLines [data-amount]').forEach((el, i) => {
+                el.textContent = rupees(lineTotal(otherLines[i]));
+            });
             document.getElementById('grandTotalLive').textContent = `₹${grandTotal.toLocaleString('en-IN')}`;
 
             // Printable bill
@@ -726,18 +921,26 @@
             document.getElementById('pdfStoreName').textContent = storeName;
             document.getElementById('pdfPeriod').textContent = period;
 
-            document.getElementById('pdfAnkhiDesc').textContent = showWorkNames ? 'Ankhi Dc unloading' : '';
-            document.getElementById('pdfPorDesc').textContent = showWorkNames ? 'Por Dc unloading' : '';
-            document.getElementById('pdfAnkhiSr').textContent = showWorkNames ? '2' : '';
-            document.getElementById('pdfPorSr').textContent = showWorkNames ? '3' : '';
-            document.getElementById('pdfAnkhiRate').textContent = showWorkNames ? String(ANKHI_RATE) : '';
-            document.getElementById('pdfPorRate').textContent = showWorkNames ? String(POR_RATE) : '';
+            document.getElementById('pdfVendorCode').textContent = other
+                ? document.getElementById('custCode').value.trim()
+                : DMART_VENDOR_CODE;
 
-            document.getElementById('pdfAnkhiQty').innerHTML = ankhiRaw !== '' ? `${ankhiRaw}<br><span class="text-xs font-normal">Ton</span>` : '';
-            document.getElementById('pdfAnkhiTotal').textContent = ankhiRaw !== '' ? Number(ankhiTotal.toFixed(3)) : '';
-
-            document.getElementById('pdfPorQty').innerHTML = porRaw !== '' ? `${porRaw}<br><span class="text-xs font-normal">Box</span>` : '';
-            document.getElementById('pdfPorTotal').textContent = porRaw !== '' ? Number(porTotal.toFixed(2)) : '';
+            for (let n = 1; n <= MAX_OTHER_LINES; n++) {
+                const l = lines[n - 1];
+                const cell = f => document.getElementById(`pdfLine${n}${f}`);
+                cell('Sr').textContent = l ? n + 1 : '';     // Sr. No 1 is the billing period
+                cell('Desc').textContent = l ? l.desc : '';
+                cell('Rate').textContent = l ? l.rate : '';
+                cell('Total').textContent = l ? l.total : '';
+                cell('Qty').innerHTML = l && l.qty !== '' ? '<span></span><br><span class="text-xs font-normal"></span>' : '';
+                if (l && l.qty !== '') {
+                    cell('Qty').firstChild.textContent = l.qty;
+                    cell('Qty').lastChild.textContent = l.unit;
+                }
+            }
+            // A third work line takes the space of one filler row so the bill stays on one page
+            document.getElementById('pdfLine3Row').style.height = lines.length > 2 ? '40px' : '24px';
+            document.getElementById('pdfLastFiller').style.display = lines.length > 2 ? 'none' : '';
 
             document.getElementById('pdfGrandTotal').textContent = grandTotal > 0 ? grandTotal : '';
             document.getElementById('pdfWords').textContent = words;
@@ -755,6 +958,17 @@
             const missing = [];
             const invInput = document.getElementById('invNo');
             if (!/^\d+$/.test(invInput.value.trim()) || parseInt(invInput.value, 10) < 1) missing.push(invInput);
+            if (billMode === 'OTHER') {
+                const name = document.getElementById('custName');
+                if (!name.value.trim()) missing.push(name);
+                document.querySelectorAll('#otherLines [data-field]').forEach(input => {
+                    const isNumber = input.type === 'number';
+                    if (!input.value.trim() || (isNumber && !(parseFloat(input.value) > 0))) missing.push(input);
+                });
+                missing.forEach(el => el.classList.add('invalid'));
+                if (missing.length) missing[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+                return missing.length;
+            }
             if (!selectedStore) missing.push(document.getElementById('storeGroup'));
             ['ankhiQty', 'porQty'].forEach(id => {
                 const input = document.getElementById(id);
@@ -768,6 +982,11 @@
         // -------------------------------------------------------------
         // DOWNLOAD
         // -------------------------------------------------------------
+        // Customer name as a file name: letters of any language and digits only
+        function fileSafe(name) {
+            return name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'Other';
+        }
+
         async function downloadPDF() {
             if (isDownloading) return;
             refreshToday();
@@ -796,7 +1015,7 @@
 
             const opt = {
                 margin: 0,
-                filename: `Invoice_${invNo}_${selectedStore.key}.pdf`,
+                filename: `Invoice_${invNo}_${billMode === 'OTHER' ? fileSafe(custName()) : selectedStore.key}.pdf`,
                 image: { type: 'jpeg', quality: 0.98 },
                 html2canvas: { scale: 2, useCORS: true },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
@@ -813,8 +1032,13 @@
                 document.getElementById('porQty').value = '';
                 selectedStore = null;
                 renderStoreChoices();
-                setShowWorkNames(true);
-                syncInvoice();
+                if (billMode === 'OTHER') {
+                    rememberCustomer();
+                    otherLines = [emptyLine()];
+                    renderOtherLines();
+                    fillCustomer('', '');
+                }
+                setBillMode('DMART');
                 document.querySelector('main').scrollTo({ top: 0, behavior: 'smooth' });
 
                 showToast(`Bill No. ${invNo} downloaded`, true);
@@ -900,8 +1124,10 @@
         }
 
         async function downloadExcelBackup() {
-            const records = getStoredBills();
-            if (!records.length) return;
+            const allRecords = getStoredBills();
+            if (!allRecords.length) return;
+            const records = allRecords.filter(r => r.billType !== 'OTHER');   // D-Mart sheets
+            const otherRecords = allRecords.filter(r => r.billType === 'OTHER');
             await loadSheetJS();
 
             const wb = XLSX.utils.book_new();
@@ -950,7 +1176,7 @@
             const sumPorTot = records.reduce((acc, r) => acc + (r.porQty * (r.porRate || 1.75)), 0);
             const sumGrandTot = Math.round(sumAnkhiTot + sumPorTot);
 
-            ws1_data.push([
+            if (records.length) ws1_data.push([
                 "TOTAL", "", "", "", "",
                 { t: 'n', v: sumAnkhiQty, f: `SUM(F5:F${totRow-1})` },
                 "",
@@ -989,8 +1215,8 @@
                 ["Live Key Performance Indicators and Store Distribution Analytics"],
                 [],
                 ["EXECUTIVE KPI METRIC", "CALCULATED VALUE", "DETAILS / RATE FORMULA"],
-                ["Total Revenue Billed", { t: 'n', v: sumGrandTot, f: "SUM(Invoice_Backup!L5:L1000)" }, "Sum of all invoices"],
-                ["Total Invoices Generated", { t: 'n', v: records.length, f: "COUNT(Invoice_Backup!A5:A1000)" }, "Count of bills"],
+                ["Total Revenue Billed", { t: 'n', v: sumGrandTot, f: "SUM(Invoice_Backup!L5:L1000)" }, "Sum of D-Mart invoices"],
+                ["Total Invoices Generated", { t: 'n', v: records.length, f: "COUNT(Invoice_Backup!A5:A1000)" }, "Count of D-Mart bills"],
                 ["Total Ankhi DC (Tons)", { t: 'n', v: sumAnkhiQty, f: "SUM(Invoice_Backup!F5:F1000)" }, "Unloading Rate: ₹95 / Metric Ton"],
                 ["Total Ankhi Revenue", { t: 'n', v: Math.round(sumAnkhiTot*100)/100, f: "SUM(Invoice_Backup!H5:H1000)" }, "₹95.00/Ton"],
                 ["Total Por DC (Boxes)", { t: 'n', v: sumPorQty, f: "SUM(Invoice_Backup!I5:I1000)" }, "Unloading Rate: ₹1.75 / Box"],
@@ -1007,6 +1233,25 @@
                 { wch: 38 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 15 }
             ];
             XLSX.utils.book_append_sheet(wb, ws2, "Analytics_Dashboard");
+
+            // SHEET 3: Other_Bills (one row per work line; grand total on the bill's first row)
+            if (otherRecords.length) {
+                const rows = otherRecords.flatMap(r => r.lines.map((l, i) => [
+                    r.invNo, r.date, r.monthYear, r.customer, r.vendorCode || '', r.period,
+                    l.desc, l.qty, l.unit, l.rate, l.total, i === 0 ? r.grandTotal : '', r.recordedAt
+                ]));
+                const ws3 = XLSX.utils.aoa_to_sheet([
+                    ["PRADIP PATIL • OTHER CUSTOMER BILLS"],
+                    [],
+                    ["Inv #", "Invoice Date", "Month-Year", "Customer", "Vendor Code", "Billing Period",
+                        "Description", "Quantity", "Unit", "Rate (₹)", "Line Total (₹)", "Grand Total (₹)", "Recorded At"],
+                    ...rows,
+                    ["TOTAL", "", "", "", "", "", "", "", "", "", "",
+                        { t: 'n', v: otherRecords.reduce((t, r) => t + r.grandTotal, 0), f: `SUM(L4:L${3 + rows.length})` }, ""]
+                ]);
+                ws3['!cols'] = [9, 14, 13, 36, 14, 25, 36, 11, 10, 11, 15, 16, 22].map(wch => ({ wch }));
+                XLSX.utils.book_append_sheet(wb, ws3, "Other_Bills");
+            }
 
             XLSX.writeFile(wb, "DMart_Billing_Backup.xlsx");
         }
@@ -1034,6 +1279,13 @@
             if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
         });
 
+        document.getElementById('custName').addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); document.getElementById('custCode').focus(); }
+        });
+        document.getElementById('custCode').addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+        });
+
         document.getElementById('invNo').addEventListener('keydown', e => {
             if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
         });
@@ -1054,6 +1306,8 @@
             periodHalf = now.getDate() <= 15 ? 'FIRST' : 'SECOND';
 
             renderStoreChoices();
+            renderSavedCustomers();
+            renderOtherLines();
             renderPeriod();
 
             // Ask the browser not to clear saved bills when space runs low
